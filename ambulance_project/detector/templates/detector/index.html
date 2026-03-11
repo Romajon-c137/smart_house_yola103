@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>Ambulance Detector 103</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            background: #0a0a0a;
+            color: #fff;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        header {
+            width: 100%;
+            background: linear-gradient(135deg, #cc0000, #ff4444);
+            padding: 15px;
+            text-align: center;
+            box-shadow: 0 4px 20px rgba(255,0,0,0.3);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        header h1 { font-size: 1.3rem; letter-spacing: 1px; }
+        header p  { opacity: 0.85; margin-top: 5px; font-size: 0.85rem; }
+
+        .container {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            padding: 15px;
+            width: 100%;
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        .video-section {
+            width: 100%;
+        }
+
+        .video-wrapper {
+            position: relative;
+            border: 3px solid #333;
+            border-radius: 12px;
+            overflow: hidden;
+            background: #111;
+            aspect-ratio: 16/9;
+        }
+
+        .video-wrapper img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+
+        .video-overlay {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: rgba(0,0,0,0.7);
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            color: #0f0;
+        }
+
+        #status-box {
+            margin-top: 10px;
+            padding: 12px 15px;
+            border-radius: 10px;
+            background: #1a1a1a;
+            border: 2px solid #333;
+            font-size: 1rem;
+            transition: all 0.3s ease;
+            text-align: center;
+        }
+
+        #status-box.detected {
+            background: rgba(200,0,0,0.2);
+            border-color: #cc0000;
+            animation: pulse 0.8s infinite alternate;
+        }
+
+        @keyframes pulse {
+            from { box-shadow: 0 0 10px rgba(255,0,0,0.3); }
+            to   { box-shadow: 0 0 30px rgba(255,0,0,0.8); }
+        }
+
+        .controls {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            width: 100%;
+        }
+
+        .card {
+            background: #1a1a1a;
+            border: 1px solid #333;
+            border-radius: 12px;
+            padding: 15px;
+        }
+
+        .card h3 {
+            color: #ff4444;
+            margin-bottom: 12px;
+            font-size: 0.9rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .btn {
+            display: block;
+            width: 100%;
+            padding: 14px 12px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 1rem;
+            font-weight: 600;
+            transition: all 0.2s;
+            margin-bottom: 10px;
+            touch-action: manipulation;
+        }
+
+        .btn-primary {
+            background: #cc0000;
+            color: white;
+        }
+        .btn-primary:hover { background: #ff0000; }
+        .btn-primary:active { transform: scale(0.98); }
+
+        .btn-secondary {
+            background: #333;
+            color: #ddd;
+        }
+        .btn-secondary:hover { background: #444; }
+        .btn-secondary:active { transform: scale(0.98); }
+
+        .camera-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        .camera-grid .btn {
+            margin-bottom: 0;
+        }
+
+        #ip-camera-url {
+            width: 100%;
+            padding: 12px;
+            border-radius: 8px;
+            border: 1px solid #444;
+            background: #222;
+            color: #fff;
+            font-size: 0.9rem;
+            margin-bottom: 10px;
+        }
+
+        #ip-camera-url::placeholder {
+            color: #666;
+        }
+
+        .upload-area {
+            border: 2px dashed #444;
+            border-radius: 8px;
+            padding: 25px 15px;
+            text-align: center;
+            cursor: pointer;
+            transition: border-color 0.2s;
+        }
+        .upload-area:hover { border-color: #cc0000; }
+
+        #upload-preview {
+            width: 100%;
+            border-radius: 8px;
+            margin-top: 10px;
+            display: none;
+        }
+
+        .stat-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            border-bottom: 1px solid #2a2a2a;
+            font-size: 0.9rem;
+        }
+        .stat-value { color: #ff4444; font-weight: bold; }
+
+        #detection-log {
+            max-height: 150px;
+            overflow-y: auto;
+            font-size: 0.8rem;
+            font-family: monospace;
+            color: #aaa;
+        }
+
+        .log-entry { padding: 3px 0; border-bottom: 1px solid #1a1a1a; }
+        .log-entry.alert { color: #ff4444; }
+
+        /* Mobile optimizations */
+        @media (max-width: 600px) {
+            header {
+                padding: 12px;
+            }
+            
+            header h1 {
+                font-size: 1.1rem;
+            }
+            
+            header p {
+                font-size: 0.75rem;
+            }
+
+            .container {
+                padding: 10px;
+                gap: 10px;
+            }
+
+            .card {
+                padding: 12px;
+            }
+
+            .btn {
+                padding: 16px 12px;
+                font-size: 1rem;
+            }
+
+            #status-box {
+                font-size: 0.9rem;
+                padding: 10px 12px;
+            }
+
+            .camera-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* Tablet */
+        @media (min-width: 601px) and (max-width: 900px) {
+            .container {
+                flex-direction: row;
+                flex-wrap: wrap;
+            }
+            
+            .video-section {
+                flex: 1 1 100%;
+            }
+            
+            .controls {
+                flex-direction: row;
+                flex-wrap: wrap;
+            }
+            
+            .controls .card {
+                flex: 1 1 calc(50% - 8px);
+                min-width: 250px;
+            }
+        }
+
+        /* Desktop */
+        @media (min-width: 901px) {
+            body {
+                align-items: center;
+            }
+            
+            .container {
+                flex-direction: row;
+                align-items: flex-start;
+            }
+
+            .video-section { flex: 2; }
+            .controls { flex: 1; min-width: 300px; }
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>AMBULANCE DETECTOR 103</h1>
+    <p>Real-time ambulance detection system</p>
+</header>
+
+<div class="container">
+
+    <div class="video-section">
+        <div class="video-wrapper" id="video-container">
+            <img id="video-stream" src="/video_feed/" alt="Video Stream">
+            <video id="local-video" style="display: none; width: 100%;" autoplay playsinline muted></video>
+            <div class="video-overlay" id="fps-counter">● LIVE</div>
+        </div>
+
+        <div id="status-box">
+            Waiting... Point camera at ambulance
+        </div>
+    </div>
+
+    <div class="controls">
+
+        <div class="card">
+            <h3>Camera Source</h3>
+            <p style="font-size: 0.8rem; color: #888; margin-bottom: 10px;">
+                Device camera will be requested automatically
+            </p>
+            <div style="margin-top: 15px;">
+                <input type="text" id="ip-camera-url" placeholder="http://192.168.1.X:8080/video"> 
+                <button class="btn btn-primary" onclick="useIPCamera()">
+                    Connect IP Camera
+                </button>
+            </div>
+        </div>
+
+        <div class="card" id="server-camera-card">
+            <h3>Use Server Camera</h3>
+            <button class="btn btn-secondary" onclick="useServerCamera()">
+                Server Webcam
+            </button>
+        </div>
+
+        <div class="card">
+            <h3>Upload Image</h3>
+            <div class="upload-area" onclick="document.getElementById('file-input').click()">
+                <p>Tap to upload photo</p>
+                <p style="font-size:0.8rem; color:#666; margin-top:5px">JPG, PNG, WEBP</p>
+            </div>
+            <input type="file" id="file-input" accept="image/*" style="display:none" onchange="uploadImage(event)">
+            <img id="upload-preview" src="" alt="Preview">
+            <div id="upload-result" style="margin-top:10px; font-size:0.9rem;"></div>
+        </div>
+
+        <div class="card">
+            <h3>Statistics</h3>
+            <div class="stat-row">
+                <span>Ambulances detected:</span>
+                <span class="stat-value" id="stat-total">0</span>
+            </div>
+            <div class="stat-row">
+                <span>Status:</span>
+                <span id="stat-status">Waiting</span>
+            </div>
+        </div>
+
+        <div class="card">
+            <h3>Event Log</h3>
+            <div id="detection-log">
+                <div class="log-entry">System started...</div>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<script>
+    let totalDetected = 0;
+    let videoStream = null;
+    let canvas = null;
+    let ctx = null;
+    let isStreaming = false;
+    let cameraMode = 'local';
+
+    async function initCamera() {
+        const video = document.getElementById('local-video');
+        const img = document.getElementById('video-stream');
+        
+        try {
+            const constraints = {
+                video: {
+                    facingMode: { ideal: 'environment' },
+                    width: { ideal: 1280 },
+                    height: { ideal: 720 }
+                },
+                audio: false
+            };
+            
+            videoStream = await navigator.mediaDevices.getUserMedia(constraints);
+            
+            video.srcObject = videoStream;
+            video.style.display = 'block';
+            img.style.display = 'none';
+            
+            canvas = document.createElement('canvas');
+            canvas.width = 640;
+            canvas.height = 480;
+            ctx = canvas.getContext('2d');
+            
+            isStreaming = true;
+            cameraMode = 'local';
+            processFrame(video);
+            
+            addLog('Device camera activated');
+            
+        } catch (err) {
+            console.log('Local camera not available:', err);
+            video.style.display = 'none';
+            img.style.display = 'block';
+            img.src = '/video_feed/?source=0&t=' + Date.now();
+            cameraMode = 'server';
+            addLog('Using server camera');
+        }
+    }
+
+    async function processFrame(video) {
+        if (!isStreaming || cameraMode !== 'local') return;
+        
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        
+        canvas.toBlob(async (blob) => {
+            if (cameraMode !== 'local') return;
+            
+            const formData = new FormData();
+            formData.append('image', blob, 'frame.jpg');
+            
+            try {
+                const response = await fetch('/api/image/', {
+                    method: 'POST',
+                    body: formData
+                });
+                const data = await response.json();
+                
+                if (data.ambulances_found) {
+                    totalDetected++;
+                    document.getElementById('stat-total').textContent = totalDetected;
+                    
+                    const statusBox = document.getElementById('status-box');
+                    statusBox.className = 'detected';
+                    statusBox.textContent = 'AMBULANCE DETECTED!';
+                    document.getElementById('stat-status').textContent = 'ALERT!';
+                    
+                    addLog('AMBULANCE DETECTED!', true);
+                    
+                    setTimeout(() => {
+                        statusBox.className = '';
+                        statusBox.textContent = 'Waiting...';
+                        document.getElementById('stat-status').textContent = 'Waiting';
+                    }, 3000);
+                }
+            } catch (err) {
+                // Silent
+            }
+        }, 'image/jpeg', 0.3);
+        
+        setTimeout(() => processFrame(video), 1000);
+    }
+
+    window.addEventListener('load', initCamera);
+
+    function useServerCamera() {
+        if (videoStream) {
+            videoStream.getTracks().forEach(track => track.stop());
+            videoStream = null;
+        }
+        isStreaming = false;
+        cameraMode = 'server';
+        
+        document.getElementById('local-video').style.display = 'none';
+        const img = document.getElementById('video-stream');
+        img.style.display = 'block';
+        img.src = '/video_feed/?source=0&t=' + Date.now();
+        
+        addLog('Using server webcam');
+    }
+
+    function useIPCamera() {
+        const url = document.getElementById('ip-camera-url').value;
+        if (!url) {
+            alert('Enter IP camera URL');
+            return;
+        }
+        
+        if (videoStream) {
+            videoStream.getTracks().forEach(track => track.stop());
+            videoStream = null;
+        }
+        isStreaming = false;
+        cameraMode = 'ip';
+        
+        const img = document.getElementById('video-stream');
+        img.style.display = 'block';
+        img.src = '/video_feed/?source=' + encodeURIComponent(url) + '&t=' + Date.now();
+        
+        addLog('IP Camera: ' + url);
+    }
+
+    async function uploadImage(event) {
+        const file = event.target.files[0];
+        if (!file) return;
+
+        const preview = document.getElementById('upload-preview');
+        preview.src = URL.createObjectURL(file);
+        preview.style.display = 'block';
+
+        const resultDiv = document.getElementById('upload-result');
+        resultDiv.innerHTML = 'Analyzing...';
+
+        const formData = new FormData();
+        formData.append('image', file);
+
+        try {
+            const response = await fetch('/api/image/', {
+                method: 'POST',
+                body: formData
+            });
+            const data = await response.json();
+
+            if (data.ambulances_found) {
+                resultDiv.innerHTML = `<div style="color:#ff4444; font-weight:bold;">AMBULANCE DETECTED!</div>`;
+                totalDetected++;
+                document.getElementById('stat-total').textContent = totalDetected;
+                addLog('AMBULANCE DETECTED!', true);
+            } else {
+                resultDiv.innerHTML = `<div style="color:#888;">${data.message}</div>`;
+                addLog('No ambulances');
+            }
+        } catch (err) {
+            resultDiv.innerHTML = `<div style="color:#f88;">Error: ${err.message}</div>`;
+        }
+    }
+
+    function addLog(message, isAlert = false) {
+        const log = document.getElementById('detection-log');
+        const time = new Date().toLocaleTimeString();
+        const entry = document.createElement('div');
+        entry.className = 'log-entry' + (isAlert ? ' alert' : '');
+        entry.textContent = `[${time}] ${message}`;
+        log.insertBefore(entry, log.firstChild);
+    }
+</script>
+
+</body>
+</html>
